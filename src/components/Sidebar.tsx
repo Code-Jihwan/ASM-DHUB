@@ -4,7 +4,17 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, CalendarClock, ChartPie, LogOut, Map, Megaphone, Settings, User } from "lucide-react";
+import {
+  BookOpen,
+  CalendarClock,
+  ChartPie,
+  FlaskConical,
+  LogOut,
+  Map,
+  Megaphone,
+  Settings,
+  User,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { Banner } from "@/lib/types";
@@ -14,13 +24,16 @@ type Props = {
   isAdmin: boolean;
 };
 
-type NavItem = { href: string; label: string; icon: LucideIcon };
+/** short: 모바일 하단 탭에 쓰는 짧은 라벨(없으면 label). 탭은 폭을 균등 분할해서 긴 라벨이 넘친다. */
+type NavItem = { href: string; label: string; icon: LucideIcon; short?: string };
 
 function navItems(isAdmin: boolean): NavItem[] {
-  const items: NavItem[] = [
-    { href: "/", label: "좌석 예약", icon: Map },
-    { href: "/guide", label: "사용 방법", icon: BookOpen },
-  ];
+  const items: NavItem[] = [{ href: "/", label: "좌석 예약", icon: Map }];
+  // 테스트베드실 예약은 아직 준비 중이라 관리자에게만 보인다 — '좌석 예약' 바로 아래.
+  if (isAdmin) {
+    items.push({ href: "/testbed", label: "테스트베드실 예약", short: "테스트", icon: FlaskConical });
+  }
+  items.push({ href: "/guide", label: "사용 방법", icon: BookOpen });
   // 회의실 현황은 전체 공개(조회 전용) — '사용 방법' 바로 아래에 끼워 넣는다.
   items.push({ href: "/rooms", label: "회의실 현황", icon: CalendarClock });
   items.push({ href: "/me", label: "마이페이지", icon: User });
@@ -184,7 +197,7 @@ export function MobileTabBar({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 grid grid-flow-col border-t border-neutral-200 bg-white/95 backdrop-blur md:hidden">
-      {items.map(({ href, label, icon: Icon }) => {
+      {items.map(({ href, label, short, icon: Icon }) => {
         const active = pathname === href;
         return (
           <Link
@@ -196,7 +209,7 @@ export function MobileTabBar({ isAdmin }: { isAdmin: boolean }) {
             }`}
           >
             <Icon className="h-5 w-5" />
-            {label}
+            {short ?? label}
           </Link>
         );
       })}
