@@ -121,3 +121,24 @@ export type SeatHistoryRow = {
   team: string | null;
   created_at: string;
 };
+
+/** 테스트베드실 신청 상태(마이그레이션 0039) */
+export type TestbedStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+/** 테스트베드실 신청 행. 본인 신청은 표에서 직접 읽는다(RLS: 본인 것만). */
+export type TestbedBooking = {
+  id: string;
+  user_id: string;
+  period: string;
+  purpose: string;
+  status: TestbedStatus;
+  reject_reason: string | null;
+  decided_at: string | null;
+  /** 취소한 사람. 신청자 본인이 아니면 관리자가 취소한 것 */
+  cancelled_by: string | null;
+  cancel_reason: string | null;
+  created_at: string;
+};
+
+/** admin_list_testbed 반환 행(신청자 이름·팀 포함) */
+export type TestbedAdminRow = TestbedBooking & { name: string | null; team: string | null };

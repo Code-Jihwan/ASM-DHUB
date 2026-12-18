@@ -9,6 +9,7 @@ import { fmtDate, fmtMinutes, fmtTime, isSeatReturn, parseRange } from "@/lib/po
 import type { Occupancy, Seat, SeatHistoryRow, SeatView } from "@/lib/types";
 import { SeatLegend, SeatMap } from "./SeatMap";
 import { MeetingRoomUpload } from "./MeetingRoomUpload";
+import { TestbedAdminSection } from "./TestbedAdminSection";
 
 type Props = { seats: Seat[]; userId: string };
 
@@ -678,6 +679,8 @@ export function AdminPage({ seats, userId }: Props) {
           })()}
         </aside>
       </div>
+
+      <TestbedAdminSection />
 
       <MeetingRoomUpload />
 

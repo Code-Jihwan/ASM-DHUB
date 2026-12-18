@@ -32,6 +32,7 @@
 - **이용 분석**(`/stats`) — 요일별 이용 인원·현재 이용 중·하루 평균, **이용 시간 TOP 5**, 시간대별 평균 점유율, 좌석별 이용률, 예약 시간 분포, 종료 유형 (전체/최근 7·30일/직접 기간)
 - **회의실 현황**(`/rooms`) — 18F 회의실 7개(M1~M3 / A1~A4)의 하루 일정을 배치도·타임라인으로 조회. **로그인한 모든 사용자에게 공개(조회 전용)** — 예약 없는 빈 회의실을 바로 확인. 데이터는 자동 동기화로 갱신(관리자 수동 업로드도 가능)되며 서버에 저장해 공유된다
 - **팝업/배너 공지**(`/announcement`) — 로그인 후 뜨는 **팝업 공지** + PC 사이드바 하단 **이미지 배너**를 한 화면에서 관리(옛 `/banner`는 이리로 통합)
+- **테스트베드실 예약**(`/testbed`, 준비 중 · 지금은 관리자에게만 보임) — 달력에서 날짜·1시간 단위 시간을 골라 신청하면 관리자페이지의 **테스트베드실 접수**에서 승인·반려·승인 취소. 아래 9번 참고
 
 ## 예약 규칙
 
@@ -93,7 +94,7 @@
 ### 1. Supabase 프로젝트
 
 1. [supabase.com](https://supabase.com)에서 프로젝트 생성 (region은 `Northeast Asia (Seoul)` 권장)
-2. SQL Editor에서 `supabase/migrations/`의 파일을 **번호 순서대로**(0001 → 0036) 붙여넣고 실행
+2. SQL Editor에서 `supabase/migrations/`의 파일을 **번호 순서대로**(0001 → 0039) 붙여넣고 실행
 3. **연수생 명단 적재** — `roster(team, name)`에 명단을 넣는다(예: `supabase/dev/roster_seed.sql`).
    명단이 비어 있으면 신규 가입이 전부 막히므로 마이그레이션 직후 바로 넣는다.
 4. Settings > API에서 값을 복사해 `.env.local` 작성 (아래)
@@ -108,7 +109,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
 # 센터 와이파이 제한을 켤 때만 (센터 공인 IP를 콤마로 구분, 비우면 제한 꺼짐)
 CENTER_IPS=115.22.60.18
 
-# 웹 푸시 알림을 켤 때만 (아래 3번 참고)
+# 웹 푸시 알림을 켤 때만 (아래 5번 참고)
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=B...      # 공개키(브라우저 노출 OK)
 VAPID_PRIVATE_KEY=...                  # 서버 전용
 VAPID_SUBJECT=mailto:you@example.com   # 푸시 제공자에 밝히는 운영자 연락처
@@ -187,7 +188,6 @@ select cron.schedule('cancel-stale-away', '* * * * *', $$ select cancel_stale_aw
 - 엑셀 파싱은 브라우저에서(SheetJS). 별도 환경 변수 없음.
 - realtime 자동 갱신을 켜려면 `supabase_realtime` publication에 테이블이 들어가야 한다(마이그레이션이 있으면 자동 시도, 없어도 마운트·포커스 시 재조회).
 - 회의실 목록·순서·정원은 저장본이 아니라 코드(`src/lib/meetingRooms.ts`의 `KNOWN_ROOMS`)를 렌더 시점 기준으로 쓴다 → 순서를 바꿔도 **재업로드 없이** 반영된다.
-- **연수생 전체 공개는 아직 아니다.** 공개하려면 읽기 정책 확대 + 페이지/사이드바 게이트 해제 + **예약자 이름·예약명 마스킹**이 필요하다(`0036` 주석 참고).
 
 ### 8. 회의실 현황 자동 동기화 (기본 운영 방식)
 
@@ -228,7 +228,24 @@ select cron.schedule('cancel-stale-away', '* * * * *', $$ select cancel_stale_aw
 - 참고: [`scripts/sync-meeting-rooms.sh`](scripts/sync-meeting-rooms.sh)(macOS/Linux)는 위 `gofrm→login.do` 핸드오프·동적
   세션 URL 처리가 없는 **이전 버전**이라 현재 사이트에선 그대로 동작하지 않을 수 있다. 운영·검증본은 PowerShell 스크립트다.
 
-### 9. 실행
+### 9. 테스트베드실 예약 (준비 중 · 관리자 전용)
+
+연수생이 날짜와 시간을 골라 **신청** → 관리자가 관리자페이지 **테스트베드실 접수**에서 **승인·반려** →
+연수생 화면의 "내 신청"에 날짜·시간과 상태(승인 대기 / 승인 / 반려 / 취소됨)가 나온다(실시간 반영).
+
+- **규칙**: 1시간 단위 · 매일 08–20시(좌석과 같은 `policy.open_time()/close_time()`) · 30일 앞까지.
+  같은 시간의 대기 신청은 여럿 받고, 하나를 승인하면 겹치는 나머지는 **자동 반려**된다. 승인된 예약끼리는 DB 제약으로 겹칠 수 없다.
+  연수생은 대기 중이면 언제든, 승인된 예약은 시작 전까지 취소할 수 있다. 관리자는 승인한 예약을 끝나기 전까지 취소할 수 있다.
+- `0038_profile_lockdown.sql` → `0039_testbed_booking.sql` 순서로 실행.
+  - **0038(필수 보안)**: 로그인한 사용자가 자기 `profile`을 직접 고쳐 스스로 관리자가 되던 구멍을 막는다. 파일 머리의 **점검 쿼리 3개**로 이미 이 구멍을 쓴 계정이 있는지 확인한다.
+  - **0039**: 표(`testbed_booking`)에는 직접 쓰기 권한이 없고, 신청·취소·승인은 security-definer 함수(`request_testbed`, `cancel_testbed`, `admin_decide_testbed`, `admin_cancel_testbed`)로만 한다. 달력용 `testbed_busy`는 확정 시간만, 신청자 정보 없이 돌려준다.
+- **연수생에게 열 때** 세 가지를 함께 한다.
+  1. SQL: `create or replace function policy.testbed_open() returns boolean language sql stable as $$ select true $$;` (기본값 false — 꺼져 있으면 DB가 관리자만 신청·조회를 허용)
+  2. `src/app/testbed/page.tsx`의 `is_admin` 리다이렉트 제거
+  3. `src/components/Sidebar.tsx`에서 테스트베드실 메뉴의 `isAdmin` 조건 제거
+- 0039를 실행하기 전에 화면이 먼저 배포돼도 깨지지 않고 "마이그레이션 0038·0039를 실행해 주세요" 안내가 나온다.
+
+### 10. 실행
 
 ```bash
 npm install
