@@ -15,12 +15,13 @@ export const TESTBED = {
 /** 화면 표시 상태: DB 상태 + '기간 지남'(승인되지 않은 채 시작 시간이 지난 대기 신청) */
 export type TestbedDisplayStatus = TestbedStatus | "expired";
 
+// 배지 글자는 배지 바탕 위에서 4.5:1 이상(신청자 화면과 관리자 카드가 함께 쓴다).
 export const STATUS_META: Record<TestbedDisplayStatus, { label: string; cls: string }> = {
   pending: { label: "승인 대기", cls: "bg-amber-100 text-amber-800" },
-  approved: { label: "승인", cls: "bg-emerald-600 text-white" },
+  approved: { label: "승인", cls: "bg-emerald-700 text-white" },
   rejected: { label: "반려", cls: "bg-rose-100 text-rose-700" },
-  cancelled: { label: "취소됨", cls: "bg-neutral-100 text-neutral-500" },
-  expired: { label: "기간 지남", cls: "bg-neutral-100 text-neutral-500" },
+  cancelled: { label: "취소됨", cls: "bg-neutral-100 text-neutral-600" },
+  expired: { label: "기간 지남", cls: "bg-neutral-100 text-neutral-600" },
 };
 
 export function displayStatus(status: TestbedStatus, start: Date, now: Date): TestbedDisplayStatus {
@@ -67,9 +68,9 @@ export function fmtYmd(ymd: string): string {
   return `${m}월 ${d}일 (${weekdayFmt.format(new Date(`${ymd}T12:00:00+09:00`))})`;
 }
 
-/** "12월 20일 (토) 14:00–17:00" */
+/** "12월 20일 (토) 14:00~17:00" */
 export function fmtSpan(start: Date, end: Date): string {
-  return `${fmtYmd(kstYmd(start))} ${fmtTime(start)}–${fmtTime(end)}`;
+  return `${fmtYmd(kstYmd(start))} ${fmtTime(start)}~${fmtTime(end)}`;
 }
 
 /** 신청 시각 같은 짧은 표기 */

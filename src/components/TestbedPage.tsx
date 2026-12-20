@@ -26,7 +26,10 @@ import type { TestbedBooking } from "@/lib/types";
 
 const CARD = "rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm md:p-6";
 const EMPTY =
-  "rounded-2xl border border-dashed border-neutral-200 px-4 py-10 text-center text-sm font-bold text-neutral-400";
+  "rounded-2xl border border-dashed border-neutral-200 px-4 py-10 text-center text-sm font-bold break-keep text-neutral-500";
+// 키보드 포커스 링. 색 전환(FADE)에 outline 을 넣지 않아 링이 서서히 나타나지 않고 바로 보인다.
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
+const FADE = "transition-[color,background-color,border-color]";
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 const HOURS = Array.from(
   { length: TESTBED.closeHour - TESTBED.openHour },
@@ -36,29 +39,31 @@ const DAY_MS = 86_400_000;
 
 type SlotState = "free" | "past" | "far" | "taken" | "minePending" | "mineApproved";
 
+// 글자 대비는 칸 배경 위에서 4.5:1 이상. 고를 수 없는 칸도 읽을 수는 있게 두고, 굵기·바탕·커서로 구분한다.
 const SLOT_STYLE: Record<SlotState, { label: string; cls: string }> = {
   free: {
     label: "신청 가능",
-    cls: "cursor-pointer border-neutral-200 bg-white text-neutral-800 hover:border-neutral-900 hover:shadow-sm",
+    cls: "cursor-pointer border-neutral-200 bg-white text-neutral-800 hover:border-neutral-900 active:bg-neutral-100",
   },
-  past: { label: "지난 시간", cls: "cursor-not-allowed border-neutral-100 bg-neutral-50 text-neutral-300" },
-  far: { label: "신청 기간 밖", cls: "cursor-not-allowed border-neutral-100 bg-neutral-50 text-neutral-300" },
-  taken: { label: "예약 확정", cls: "cursor-not-allowed border-rose-200 bg-rose-50 text-rose-600" },
+  past: { label: "지난 시간", cls: "cursor-not-allowed border-neutral-100 bg-neutral-50 text-neutral-500" },
+  far: { label: "신청 기간 밖", cls: "cursor-not-allowed border-neutral-100 bg-neutral-50 text-neutral-500" },
+  taken: { label: "예약 확정", cls: "cursor-not-allowed border-rose-200 bg-rose-50 text-rose-700" },
+  // 테두리는 달력 점과 같은 amber-600(한 상태는 어디서나 한 색)
   minePending: {
-    label: "내 신청 · 대기",
-    cls: "cursor-not-allowed border-amber-300 bg-amber-50 text-amber-800",
+    label: "내 신청 대기",
+    cls: "cursor-not-allowed border-amber-600 bg-amber-50 text-amber-800",
   },
   mineApproved: {
-    label: "내 예약 · 확정",
-    cls: "cursor-not-allowed border-emerald-600 bg-emerald-600 text-white",
+    label: "내 예약 확정",
+    cls: "cursor-not-allowed border-emerald-700 bg-emerald-700 text-white",
   },
 };
-const SELECTED = "cursor-pointer border-sky-500 bg-sky-500 text-white shadow-md";
+const SELECTED = "cursor-pointer border-sky-700 bg-sky-700 text-white shadow-md active:bg-sky-800";
 
 const LEGEND: { label: string; cls: string }[] = [
-  { label: "선택", cls: "border-sky-500 bg-sky-500" },
-  { label: "내 신청 · 대기", cls: "border-amber-300 bg-amber-50" },
-  { label: "내 예약 · 확정", cls: "border-emerald-600 bg-emerald-600" },
+  { label: "선택됨", cls: "border-sky-700 bg-sky-700" },
+  { label: "내 신청 대기", cls: "border-amber-600 bg-amber-50" },
+  { label: "내 예약 확정", cls: "border-emerald-700 bg-emerald-700" },
   { label: "예약 확정", cls: "border-rose-200 bg-rose-50" },
 ];
 
@@ -86,7 +91,9 @@ export function TestbedPage({ userId, isAdmin }: Props) {
   const [setupMissing, setSetupMissing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  // id 는 같은 문구가 연달아 와도 새 알림으로 다시 띄우기 위한 것(타이머 재시작, 화면 낭독기도 다시 읽음)
+  const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
+  const flash = (text: string) => setToast((t) => ({ text, id: (t?.id ?? 0) + 1 }));
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -255,7 +262,7 @@ export function TestbedPage({ userId, isAdmin }: Props) {
     }
     setSel(null);
     setPurpose("");
-    setToast("신청했습니다. 관리자가 승인하면 '승인'으로 바뀝니다.");
+    flash("신청했습니다. 관리자가 승인하면 ‘승인’으로 바뀝니다.");
     refresh();
   }
 
@@ -270,7 +277,7 @@ export function TestbedPage({ userId, isAdmin }: Props) {
       refresh();
       return;
     }
-    setToast("신청을 취소했습니다.");
+    flash("신청을 취소했습니다.");
     refresh();
   }
 
@@ -289,17 +296,17 @@ export function TestbedPage({ userId, isAdmin }: Props) {
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="text-[28px] font-black tracking-tighter text-neutral-900">테스트베드실 예약</h1>
-        <p className="mt-1 text-sm font-bold text-neutral-500">
-          날짜와 시간을 골라 신청하면 관리자가 승인합니다. 매일 {pad2(TESTBED.openHour)}:00–
-          {pad2(TESTBED.closeHour)}:00 · 1시간 단위 · {TESTBED.bookAheadDays}일 앞까지
+        <p className="mt-1 text-sm font-bold text-pretty break-keep text-neutral-500">
+          날짜와 시간을 골라 신청하면 관리자가 승인합니다. 매일 {pad2(TESTBED.openHour)}:00~
+          {pad2(TESTBED.closeHour)}:00, 1시간 단위로 {TESTBED.bookAheadDays}일 앞까지 신청할 수 있습니다.
         </p>
       </div>
       {isAdmin && (
         <Link
           href="/admin#testbed"
-          className="rounded-full bg-neutral-100 px-3.5 py-2 text-[13px] font-bold text-neutral-700 transition-colors hover:bg-neutral-200"
+          className={`relative rounded-full bg-neutral-100 px-3.5 py-2 text-[13px] font-bold text-neutral-700 before:absolute before:-inset-1.5 ${FADE} ${FOCUS} hover:bg-neutral-200 active:bg-neutral-300`}
         >
-          접수 관리 →
+          접수 관리
         </Link>
       )}
     </header>
@@ -310,8 +317,8 @@ export function TestbedPage({ userId, isAdmin }: Props) {
       <div className="flex flex-col gap-5 md:gap-6">
         {header}
         <div className="grid gap-5 md:gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
-          <div className="h-[380px] animate-pulse rounded-3xl bg-neutral-200/60" />
-          <div className="h-[380px] animate-pulse rounded-3xl bg-neutral-200/60" />
+          <div className="h-[380px] animate-pulse rounded-3xl bg-neutral-200/60 motion-reduce:animate-none" />
+          <div className="h-[380px] animate-pulse rounded-3xl bg-neutral-200/60 motion-reduce:animate-none" />
         </div>
       </div>
     );
@@ -330,7 +337,7 @@ export function TestbedPage({ userId, isAdmin }: Props) {
       {setupMissing && (
         <div
           role="alert"
-          className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3.5 text-sm font-bold text-amber-800"
+          className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3.5 text-sm font-bold break-keep text-amber-800"
         >
           {SETUP_MISSING_MSG}
         </div>
@@ -338,17 +345,11 @@ export function TestbedPage({ userId, isAdmin }: Props) {
       {(actionError || loadError) && (
         <div
           role="alert"
-          className="rounded-2xl border border-red-200 bg-red-50 px-5 py-3.5 text-sm font-bold text-red-700"
+          className="rounded-2xl border border-red-200 bg-red-50 px-5 py-3.5 text-sm font-bold break-keep text-red-700"
         >
           {actionError ?? loadError}
         </div>
       )}
-      {toast && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3.5 text-sm font-bold text-emerald-700">
-          {toast}
-        </div>
-      )}
-
       <div className="grid gap-5 md:gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
         {/* 달력 */}
         <section className={`${CARD} lg:self-start`} aria-label="날짜 선택">
@@ -358,7 +359,7 @@ export function TestbedPage({ userId, isAdmin }: Props) {
               aria-label="이전 달"
               disabled={!canPrev}
               onClick={() => setView(shiftMonth(vy, vm, -1))}
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-neutral-600 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-200 disabled:hover:bg-transparent"
+              className={`relative flex h-9 w-9 items-center justify-center rounded-xl text-neutral-800 before:absolute before:-inset-1 ${FADE} ${FOCUS} enabled:hover:bg-neutral-100 enabled:active:bg-neutral-200 disabled:cursor-not-allowed disabled:text-neutral-500`}
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -370,7 +371,7 @@ export function TestbedPage({ userId, isAdmin }: Props) {
               aria-label="다음 달"
               disabled={!canNext}
               onClick={() => setView(next)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-neutral-600 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-200 disabled:hover:bg-transparent"
+              className={`relative flex h-9 w-9 items-center justify-center rounded-xl text-neutral-800 before:absolute before:-inset-1 ${FADE} ${FOCUS} enabled:hover:bg-neutral-100 enabled:active:bg-neutral-200 disabled:cursor-not-allowed disabled:text-neutral-500`}
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -380,7 +381,7 @@ export function TestbedPage({ userId, isAdmin }: Props) {
             {WEEK.map((w, i) => (
               <span
                 key={w}
-                className={i === 0 ? "text-rose-400" : i === 6 ? "text-sky-500" : "text-neutral-400"}
+                className={i === 0 ? "text-rose-700" : i === 6 ? "text-sky-700" : "text-neutral-500"}
               >
                 {w}
               </span>
@@ -392,20 +393,23 @@ export function TestbedPage({ userId, isAdmin }: Props) {
               const disabled = ymd < today || ymd > lastDate;
               const selected = ymd === selDate;
               const mark = dayMarks.get(ymd);
+              // 점은 색으로만 상태를 보이므로, 화면 낭독기에는 날짜와 함께 상태를 글자로 읽힌다.
+              const markLabel = mark ? SLOT_STYLE[mark === "approved" ? "mineApproved" : "minePending"].label : null;
               return (
                 <button
                   key={ymd}
                   type="button"
                   disabled={disabled}
                   aria-pressed={selected}
-                  aria-label={fmtYmd(ymd)}
+                  aria-current={ymd === today ? "date" : undefined}
+                  aria-label={markLabel ? `${fmtYmd(ymd)}, ${markLabel}` : fmtYmd(ymd)}
                   onClick={() => setPicked(ymd)}
-                  className={`relative flex aspect-square items-center justify-center rounded-xl text-[14px] font-bold tabular-nums transition-colors ${
+                  className={`relative flex aspect-square items-center justify-center rounded-xl text-[14px] tabular-nums ${FADE} ${FOCUS} ${
                     selected
-                      ? "bg-neutral-900 text-white shadow-md"
+                      ? "bg-neutral-900 font-bold text-white shadow-md"
                       : disabled
-                        ? "cursor-not-allowed text-neutral-300"
-                        : "text-neutral-800 hover:bg-neutral-100"
+                        ? "cursor-not-allowed font-medium text-neutral-500"
+                        : "font-bold text-neutral-800 hover:bg-neutral-100 active:bg-neutral-200"
                   } ${ymd === today && !selected ? "ring-1 ring-inset ring-neutral-300" : ""}`}
                 >
                   {Number(ymd.slice(8, 10))}
@@ -413,7 +417,7 @@ export function TestbedPage({ userId, isAdmin }: Props) {
                     <span
                       aria-hidden
                       className={`absolute bottom-1.5 h-1.5 w-1.5 rounded-full ${
-                        mark === "approved" ? "bg-emerald-500" : "bg-amber-400"
+                        mark === "approved" ? "bg-emerald-700" : "bg-amber-600"
                       }`}
                     />
                   )}
@@ -421,12 +425,13 @@ export function TestbedPage({ userId, isAdmin }: Props) {
               );
             })}
           </div>
+          {/* 점 색은 흰 바탕과 검은 선택 칸 위에서 모두 3:1 이상. 시간 칸·범례와 같은 단계(초록 emerald-700, 주황 amber-600) */}
           <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] font-bold text-neutral-500">
             <span className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />내 신청 대기
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-600" />내 신청 대기
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />내 예약 확정
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" />내 예약 확정
             </span>
           </div>
         </section>
@@ -435,7 +440,7 @@ export function TestbedPage({ userId, isAdmin }: Props) {
         <section className={CARD} aria-label="시간 선택">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-lg font-black tracking-tight text-neutral-900">{fmtYmd(selDate)}</h2>
-            <span className="text-[13px] font-bold text-neutral-400">
+            <span className="text-[13px] font-bold break-keep text-neutral-500">
               시작 칸과 끝 칸을 차례로 누르세요
             </span>
           </div>
@@ -445,20 +450,25 @@ export function TestbedPage({ userId, isAdmin }: Props) {
               const st = slotState(h);
               const inSel = curSel !== null && h >= curSel.start && h < curSel.end;
               const meta = SLOT_STYLE[st];
+              const dim = !inSel && (st === "past" || st === "far");
               return (
                 <button
                   key={h}
                   type="button"
                   disabled={st !== "free"}
                   aria-pressed={inSel}
+                  // <wbr> 때문에 계산된 이름이 '08:00 ~09:00'이 되어 낭독기가 범위를 빼고 읽는다. 보이는 글자 그대로 이름을 준다.
+                  aria-label={`${pad2(h)}:00~${pad2(h + 1)}:00 ${inSel ? "선택됨" : meta.label}`}
                   onClick={() => onPick(h)}
-                  className={`flex flex-col items-start gap-0.5 rounded-2xl border px-3.5 py-3 text-left transition-all ${
+                  className={`flex flex-col items-start gap-0.5 rounded-2xl border px-3.5 py-3 text-left ${FADE} ${FOCUS} ${
                     inSel ? SELECTED : meta.cls
                   }`}
                 >
-                  <span className="text-[15px] font-black tabular-nums">
+                  {/* '~'는 숫자 사이에서 줄바꿈 자리가 되지 않는다. 좁은 칸에서는 '~' 앞에서 두 줄로 내려가게 자리를 둔다. */}
+                  <span className={`text-[15px] tabular-nums ${dim ? "font-bold" : "font-black"}`}>
                     {pad2(h)}:00
-                    <span className="opacity-60">–{pad2(h + 1)}:00</span>
+                    <wbr />
+                    <span className="font-medium">~{pad2(h + 1)}:00</span>
                   </span>
                   <span className="text-[11px] font-bold">{inSel ? "선택됨" : meta.label}</span>
                 </button>
@@ -476,33 +486,45 @@ export function TestbedPage({ userId, isAdmin }: Props) {
           </div>
 
           <div className="mt-5 flex flex-col gap-3 rounded-2xl bg-neutral-50 p-4">
-            <p className="text-sm font-black text-neutral-900 tabular-nums">
-              {curSel
-                ? `${fmtYmd(selDate)} ${pad2(curSel.start)}:00 – ${pad2(curSel.end)}:00 · ${hours}시간`
-                : "시간을 선택하세요"}
+            <p className="text-sm font-black break-keep text-neutral-900 tabular-nums">
+              {curSel ? (
+                <>
+                  {fmtYmd(selDate)} {pad2(curSel.start)}:00~{pad2(curSel.end)}:00{" "}
+                  <span className="font-bold text-neutral-600">{hours}시간</span>
+                </>
+              ) : (
+                "시간을 선택하세요"
+              )}
             </p>
-            <input
-              value={purpose}
-              onChange={(e) => setPurpose(e.target.value)}
-              maxLength={TESTBED.purposeMax}
-              placeholder="사용 목적 (선택) · 예: 앱 실기기 테스트"
-              className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm font-medium text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-900"
-            />
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="testbed-purpose" className="text-[13px] font-bold text-neutral-700">
+                사용 목적 <span className="font-medium text-neutral-500">(선택)</span>
+              </label>
+              {/* 칸 테두리는 주변 바탕과 3:1 이상. 포커스 링은 안쪽에 그려 테두리 두께가 변하지 않는다. */}
+              <input
+                id="testbed-purpose"
+                value={purpose}
+                onChange={(e) => setPurpose(e.target.value)}
+                maxLength={TESTBED.purposeMax}
+                placeholder="예: 앱 실기기 테스트"
+                className={`w-full rounded-xl border border-neutral-500/80 bg-white px-3.5 py-2.5 text-sm font-medium text-neutral-900 ${FADE} placeholder:text-neutral-500 hover:border-neutral-600 focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-neutral-900`}
+              />
+            </div>
             <button
               type="button"
               onClick={submit}
               disabled={!curSel || submitting || setupMissing || busyStatus !== "ok"}
-              className="rounded-xl bg-neutral-900 px-4 py-3 text-sm font-black text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:bg-neutral-300"
+              className={`rounded-xl bg-neutral-900 px-4 py-3 text-sm font-black text-white ${FADE} ${FOCUS} enabled:hover:bg-neutral-800 enabled:active:bg-neutral-950 disabled:cursor-not-allowed disabled:bg-white disabled:text-neutral-500`}
             >
               {submitting ? "신청 중…" : "신청하기"}
             </button>
             {busyStatus === "error" ? (
-              <p className="text-[12px] font-bold leading-relaxed text-amber-700">
-                확정된 시간을 불러오지 못했어요. 잠시 뒤 자동으로 다시 시도합니다.
+              <p className="text-[12px] font-bold leading-relaxed break-keep text-amber-800">
+                확정된 시간을 불러오지 못했습니다. 잠시 뒤 자동으로 다시 시도합니다.
               </p>
             ) : (
-              <p className="text-[12px] font-medium leading-relaxed text-neutral-500">
-                관리자가 승인하면 확정됩니다. 같은 시간에 다른 신청이 먼저 승인되면 자동으로 반려될 수 있어요.
+              <p className="text-[12px] font-medium leading-relaxed break-keep text-neutral-500">
+                관리자가 승인하면 확정됩니다. 같은 시간에 다른 신청이 먼저 승인되면 자동으로 반려될 수 있습니다.
               </p>
             )}
           </div>
@@ -514,15 +536,15 @@ export function TestbedPage({ userId, isAdmin }: Props) {
         <h2 className="mb-4 flex items-center gap-2 text-lg font-black tracking-tight text-neutral-900">
           내 신청
           {myList.length > 0 && (
-            <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-bold text-neutral-500 tabular-nums">
+            <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-bold text-neutral-600 tabular-nums">
               {myList.length}
             </span>
           )}
         </h2>
         {!loaded ? (
-          <div className="h-24 animate-pulse rounded-2xl bg-neutral-100" />
+          <div className="h-24 animate-pulse rounded-2xl bg-neutral-100 motion-reduce:animate-none" />
         ) : myList.length === 0 ? (
-          <p className={EMPTY}>아직 신청한 내역이 없어요.</p>
+          <p className={EMPTY}>아직 신청한 내역이 없습니다.</p>
         ) : (
           <ul className="flex flex-col divide-y divide-neutral-100">
             {myList.map(({ b, start, end }) => {
@@ -537,15 +559,18 @@ export function TestbedPage({ userId, isAdmin }: Props) {
                       <p className="mt-0.5 break-words text-[13px] font-medium text-neutral-500">{b.purpose}</p>
                     )}
                     {b.status === "rejected" && b.reject_reason && (
-                      <p className="mt-0.5 text-[13px] font-bold text-rose-600">반려 사유 · {b.reject_reason}</p>
+                      <p className="mt-0.5 text-[13px] font-bold break-words break-keep text-rose-700">
+                        반려 사유: {b.reject_reason}
+                      </p>
                     )}
                     {byAdmin && (
-                      <p className="mt-0.5 text-[13px] font-bold text-rose-600">
-                        관리자가 취소했어요{b.cancel_reason ? ` · ${b.cancel_reason}` : ""}
+                      <p className="mt-0.5 text-[13px] font-bold break-words break-keep text-rose-700">
+                        관리자가 취소했습니다.{b.cancel_reason ? ` 사유: ${b.cancel_reason}` : ""}
                       </p>
                     )}
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  {/* ml-auto: 좁은 화면에서 다음 줄로 내려가도 상태·취소는 늘 오른쪽 끝에 선다 */}
+                  <div className="ml-auto flex shrink-0 items-center gap-2">
                     <span className={`rounded-full px-2.5 py-1 text-[12px] font-black ${meta.cls}`}>
                       {meta.label}
                     </span>
@@ -554,7 +579,8 @@ export function TestbedPage({ userId, isAdmin }: Props) {
                         type="button"
                         onClick={() => cancel(b)}
                         disabled={cancelling === b.id}
-                        className="rounded-lg border border-neutral-200 px-2.5 py-1 text-[12px] font-bold text-neutral-600 transition-colors hover:bg-neutral-50 disabled:opacity-50"
+                        aria-label={`${fmtSpan(start, end)} 신청 ${cancelling === b.id ? "취소 중…" : "취소"}`}
+                        className={`relative rounded-lg border border-neutral-200 px-2.5 py-1 text-[12px] font-bold text-neutral-600 before:absolute before:-inset-2 ${FADE} ${FOCUS} enabled:hover:bg-neutral-50 enabled:active:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-500`}
                       >
                         {cancelling === b.id ? "취소 중…" : "취소"}
                       </button>
@@ -566,6 +592,22 @@ export function TestbedPage({ userId, isAdmin }: Props) {
           </ul>
         )}
       </section>
+
+      {/* 완료 알림. 좌석 예약 화면과 같은 하단 알약이라 화면 흐름을 밀지 않고, 아래로 스크롤해 취소해도 보인다.
+          알림 영역(role=status)은 늘 두고 안의 내용만 바꿔야 화면 낭독기가 빠짐없이 읽는다. */}
+      <div
+        role="status"
+        className="fixed bottom-24 left-1/2 z-40 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 md:bottom-8"
+      >
+        {toast && (
+          <p
+            key={toast.id}
+            className="rounded-full bg-neutral-900 px-5 py-2.5 text-center text-sm font-bold text-balance break-keep text-white shadow-lg"
+          >
+            {toast.text}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

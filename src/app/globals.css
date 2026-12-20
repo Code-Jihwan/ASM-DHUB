@@ -1,3 +1,9 @@
+/* Hallmark · checked: 2026-12-20 · genre: modern-minimal (inferred) · shape: app screen · scope: /testbed only (TestbedPage.tsx, lib/testbed.ts)
+ * floor: 0 FAIL on /testbed · fixed: 10 (10a, 11, 19, 26a, 26b, 27, 39a, 40, 41, 63) · shell: 3 printed (34, 40, 49a)
+ * finish-review: subagent, fix · 4 resolved (date dots, toast band, disabled voice, register), 1 to the layout list (a seam in the request list) · confirm: 4 verifiers, 11 fixes
+ * built: the project · redesign: polish · v2.0.0 */
+/* Hallmark · waive 39b · hour cells stand 67px on two lines, the hour and its state, and 90px where a narrow column wraps the range · each testbed hour cell is a tap target that spells out its own state, so it keeps more than a toolbar control's height */
+/* Hallmark · dismissed 74 · the neutral, amber, emerald, rose and sky scales are this app's own palette on every reservation screen; a testbed polish keeps the system */
 @import "tailwindcss";
 
 /**
